@@ -1,8 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository. CLAUDE.md is a symlink to this file.
-
-Ultralytics SANDD (AGPL-3.0) holds experimental waveform-processing scripts for the SANDD segmented antineutrino directional detector: pedestal subtraction, pulse timing, charge integration, and pulse-shape candidate selection over raw SiPM waveform dumps. It is a research sandbox — two standalone scripts, no package, no tests.
+Standalone waveform-processing scripts for the SANDD antineutrino detector; no package, no tests.
 
 ## Core Principles (CRITICAL)
 
@@ -31,21 +29,19 @@ After opening a PR:
 ## Commands
 
 ```bash
-pip3 install -U -r requirements.txt # numpy, scipy, torch, matplotlib
-python train.py                     # waveform processing, writes results.png
-python waveform_plot.py             # single-waveform figure, writes sample_waveform.pdf (needs ROOT + root_numpy)
+pip3 install -U -r requirements.txt
+python train.py         # needs local .glenn data at the hardcoded `path`; writes results.png
+python waveform_plot.py # needs ROOT + root_numpy and the hardcoded .root file in cwd; writes sample_waveform.pdf
 ```
 
-There is no test suite and no CI beyond `.github/workflows/format.yml` (Ruff, docformatter, Prettier, codespell auto-applied to PR branches) and `cla.yml`.
+CI is only `format.yml` (Ultralytics Actions) and `cla.yml`. Detector data is not in the repo, so neither script runs on a clean checkout.
 
-## Architecture
+## Where to look
 
-- `train.py` is the main script. It reads a `.glenn` text dump (one event per row: timestamp, digitizer ID/channel, SiPM ID/channel, sample count, then 400 voltage samples), subtracts the pedestal estimated from the first 60 samples, times each pulse at its maximum derivative, integrates `Q_total` over 220 samples from 5 samples before the leading edge and `Q_tail` over the same window offset by 28 samples, applies amplitude and baseline-noise cuts, and saves a four-panel `results.png` including the `Q_tail/Q_total` pulse-shape-discrimination plot.
-- `waveform_plot.py` is an independent figure script that reads the `Waveforms` tree of a ROOT file with `root_numpy` and annotates the integration windows used by `train.py`.
-- Both scripts hardcode input paths and filenames near the top and expect local detector data that is not in the repository; neither runs unmodified on a clean checkout. Despite the name, `train.py` trains nothing — the neural-network work lives in [ultralytics/wave](https://github.com/ultralytics/wave).
+- `train.py`: reads `.glenn` rows (6 header columns, then 400 samples), subtracts the pedestal from the first 60 samples, times pulses at the max derivative (`waveform_times`), integrates a 220-sample window from 5 samples before that (`charges`: `Q_tail` is the window from sample 28 on), applies amplitude/noise cuts, and plots `Q_tail/Q_total` pulse-shape discrimination.
+- `waveform_plot.py`: separate figure script reading the `Waveforms` tree of a ROOT file and annotating the same integration windows.
 
-## Conventions
+## Pitfalls
 
-- Every Python file starts with `# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license` — Ultralytics Actions adds headers automatically; don't add or revert them manually.
-- Keep the two scripts standalone; there is no shared package to grow here.
-- ROOT and `root_numpy` are optional and must be installed by hand (`root_numpy` is intentionally commented out in `requirements.txt`) — do not make `train.py` depend on them.
+- Despite its name, `train.py` trains nothing; the neural-network work is in [ultralytics/wave](https://github.com/ultralytics/wave). Neither script imports `torch` or `scipy`, although `requirements.txt` lists them.
+- `root_numpy` stays commented out in `requirements.txt` (it needs a separate ROOT install); keep `train.py` free of ROOT dependencies.
